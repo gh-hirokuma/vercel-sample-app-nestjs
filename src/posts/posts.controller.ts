@@ -18,30 +18,30 @@ export class PostsController {
   constructor(private readonly postsService: PostsService) {}
 
   @Get()
-  findAll(): PostEntity[] {
+  async findAll(): Promise<PostEntity[]> {
     return this.postsService.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number): PostEntity {
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<PostEntity> {
     return this.postsService.findOne(id);
   }
 
   @Post()
-  create(@Body() createPostDto: CreatePostDto): PostEntity {
+  async create(@Body() createPostDto: CreatePostDto): Promise<PostEntity> {
     return this.postsService.create(createPostDto);
   }
 
   @Put(':id')
-  update(
+  async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updatePostDto: UpdatePostDto,
-  ): PostEntity {
+  ): Promise<PostEntity> {
     return this.postsService.update(id, updatePostDto);
   }
 
   @Delete(':id')
-  delete(@Param('id', ParseIntPipe) id: number): { message: string } {
+  async delete(@Param('id', ParseIntPipe) id: number): Promise<{ message: string }> {
     return this.postsService.delete(id);
   }
 }

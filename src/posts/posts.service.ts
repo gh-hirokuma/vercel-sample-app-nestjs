@@ -1,76 +1,102 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { SupabaseService } from '../supabase/supabase.service';
 import { Post } from './post.entity';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 
 @Injectable()
 export class PostsService {
-  private posts: Post[] = [
-    {
-      id: 1,
-      title: 'はじめての投稿',
-      content: 'NestJSでAPIを作成しました！',
-      author: 'Admin',
-      createdAt: new Date('2024-01-01'),
-      updatedAt: new Date('2024-01-01'),
-    },
-    {
-      id: 2,
-      title: 'Vercelへのデプロイ',
-      content: 'NestJSアプリをVercelにデプロイする方法を学びました。',
-      author: 'Developer',
-      createdAt: new Date('2024-01-02'),
-      updatedAt: new Date('2024-01-02'),
-    },
-  ];
+  constructor(private readonly supabaseService: SupabaseService) {}
 
-  private nextId = 3;
+  async findAll(): Promise<Post[]> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('posts')
+      .select('*')
+      .order('created_at', { ascending: false });
 
-  findAll(): Post[] {
-    return this.posts;
-  }
-
-  findOne(id: number): Post {
-    const post = this.posts.find((p) => p.id === id);
-    if (!post) {
-      throw new NotFoundException(`Post with ID ${id} not found`);
+    if (error) {
+      throw new Error(error.message);
     }
-    return post;
+
+    return data.map(this.mapToPost);
   }
 
-  create(createPostDto: CreatePostDto): Post {
-    const now = new Date();
-    const newPost: Post = {
-      id: this.nextId++,
-      ...createPostDto,
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.posts.push(newPost);
-    return newPost;
-  }
+  async findOne(id: number): Promise<Post> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('posts')
+      .select('*')
+      .eq('id', id)
+      .single();
 
-  update(id: number, updatePostDto: UpdatePostDto): Post {
-    const postIndex = this.posts.findIndex((p) => p.id === id);
-    if (postIndex === -1) {
+    if (error || !data) {
       throw new NotFoundException(`Post with ID ${id} not found`);
     }
 
-    const updatedPost: Post = {
-      ...this.posts[postIndex],
-      ...updatePostDto,
-      updatedAt: new Date(),
-    };
-    this.posts[postIndex] = updatedPost;
-    return updatedPost;
+    return this.mapToPost(data);
   }
 
-  delete(id: number): { message: string } {
-    const postIndex = this.posts.findIndex((p) => p.id === id);
-    if (postIndex === -1) {
+  async create(createPostDto: CreatePostDto): Promise<Post> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('posts')
+      .insert({
+        title: createPostDto.title,
+        content: createPostDto.content,
+        author: createPostDto.author,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return this.mapToPost(data);
+  }
+
+  async update(id: number, updatePostDto: UpdatePostDto): Promise<Post> {
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('posts')
+      .update({
+        ...updatePostDto,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error || !data) {
       throw new NotFoundException(`Post with ID ${id} not found`);
     }
-    this.posts.splice(postIndex, 1);
+
+    return this.mapToPost(data);
+  }
+
+  async delete(id: number): Promise<{ message: string }> {
+    const { error } = await this.supabaseService
+      .getClient()
+      .from('posts')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      throw new NotFoundException(`Post with ID ${id} not found`);
+    }
+
     return { message: `Post with ID ${id} has been deleted` };
+  }
+
+  private mapToPost(data: any): Post {
+    return {
+      id: data.id,
+      title: data.title,
+      content: data.content,
+      author: data.author,
+      createdAt: new Date(data.created_at),
+      updatedAt: new Date(data.updated_at),
+    };
   }
 }
